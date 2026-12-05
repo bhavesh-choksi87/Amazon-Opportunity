@@ -38,6 +38,7 @@ Both projects run in Singapore (`sin1`, set in each folder's `vercel.json`), the
 | `APP_SECRET` | Any long random text, e.g. 40 mixed letters and numbers | Recommended. Changing it later signs everyone out |
 | `ANTHROPIC_API_KEY` | Your Claude API key from https://platform.claude.com | Optional. AI features stay off without it |
 | `KEEPA_API_KEY` | Your Keepa key | Optional. The app shows simulated demo products without it |
+| `BRAVE_SEARCH_API_KEY` | Your Brave Search API key | Optional. Turns on in-app supplier web results; directory links work without it |
 | `SEED_DEMO_DATA` | `true` to load the demo products, `false` to start empty | Optional (default `true`) |
 
 5. Click **Deploy**. This first deploy may show errors because there is no database yet. That's expected; carry on with Step 2.

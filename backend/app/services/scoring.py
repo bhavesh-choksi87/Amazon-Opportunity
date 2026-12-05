@@ -9,8 +9,8 @@ The score and the confidence are separate numbers. Missing or unreliable data ne
 and lowers confidence.
   * Profit margin potential comes from the profit calculator (Phase 4). With the user's saved costs it can
     earn the full 20; with assumed costs (purchase at 30% of price) it is provisional and capped at 14.
-  * Supplier availability is capped at 3/5 and based on product type only, until verified Indian
-    suppliers exist (Phase 6).
+  * Supplier availability (Phase 6) comes from the supplier database: a verified supplier's quote for the product
+    earns 5/5. Without supplier evidence it is provisional, based on product type only, and capped at 3/5.
 """
 from __future__ import annotations
 
@@ -22,14 +22,26 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import CompetitorAnalysis, InvestmentProfile, Product, ProductScore, SearchTrendPoint
+from app.models import (
+    CompetitorAnalysis,
+    InvestmentProfile,
+    Product,
+    ProductScore,
+    SearchTrendPoint,
+)
 from app.services.competition import Analysis, analyse_all
 from app.services.fees import default_schedule
 from app.services.profit import quick_margin
 from app.services.profit_store import latest_calcs, load_schedule
-from app.services.trends import Point, points_from_snapshots, rank_consistency, seasonality, window_trend
+from app.services.trends import (
+    Point,
+    points_from_snapshots,
+    rank_consistency,
+    seasonality,
+    window_trend,
+)
 
-VERSION = "v2"  # v2: margin from the profit calculator (Phase 4)
+VERSION = "v3"  # v2: margin from the profit calculator (Phase 4); v3: supplier availability from suppliers (Phase 6)
 
 CLASSES = [(80, "EXCELLENT OPPORTUNITY"), (70, "STRONG OPPORTUNITY"), (55, "MODERATE OPPORTUNITY"), (40, "WEAK OPPORTUNITY"), (0, "AVOID FOR NOW")]
 
@@ -102,6 +114,7 @@ def score_product(
     now: datetime | None = None,
     schedule: dict | None = None,
     saved_calc: dict | None = None,
+    supplier: dict | None = None,
     target_margin: float = 20.0,
 ) -> ScoreResult:
     now = now or datetime.now(timezone.utc)
@@ -214,11 +227,24 @@ def score_product(
                                ("; ".join(why).capitalize() if why else "Competitors are generally well rated") +
                                ". Based on star ratings only. Complaint themes from review text are in Review Intelligence and are kept out of the score because they are AI-grouped."))
 
-    # 6. Supplier availability (5, provisional, capped at 3)
+    # 6. Supplier availability (5): from the supplier database (Phase 6)
     hard = flags & {"electronic", "restricted", "counterfeit_prone"}
-    comps.append(Component("supplier", "Supplier availability", 1 if hard else 3, 5,
-                           ("PROVISIONAL: " + (f"harder to source ({', '.join(sorted(hard))})" if hard else "a simple, non-electronic product, likely easy to source in India")
-                            + ". Capped at 3 of 5 until suppliers are verified (Phase 6)."), provisional=True))
+    sup = supplier or {}
+    sup_verified = bool(sup.get("verified_quote") or sup.get("verified_in_category"))
+    if sup.get("verified_quote"):
+        names = ", ".join(sorted(set(sup.get("verified_names") or []))[:3])
+        comps.append(Component("supplier", "Supplier availability", 5, 5, f"A verified supplier has quoted for this product ({names})."))
+    elif sup.get("verified_in_category"):
+        comps.append(Component("supplier", "Supplier availability", 4, 5,
+                               "A verified supplier in your database covers this category, but has not quoted for this product yet."))
+    elif sup.get("lead_quote") or sup.get("lead_in_category"):
+        what = "a quote from a supplier you have not verified yet" if sup.get("lead_quote") else "unverified supplier leads in this category"
+        comps.append(Component("supplier", "Supplier availability", 3, 5,
+                               f"PROVISIONAL: {what}. Finish the verification checklist to earn the full 5.", provisional=True))
+    else:
+        comps.append(Component("supplier", "Supplier availability", 1 if hard else 3, 5,
+                               ("PROVISIONAL: " + (f"harder to source ({', '.join(sorted(hard))})" if hard else "a simple, non-electronic product, likely easy to source in India")
+                                + ". No suppliers saved for it yet; capped at 3 of 5 until a supplier is verified."), provisional=True))
 
     # 7. Shipping and return risk (5)
     s, why = 5, []
@@ -277,7 +303,8 @@ def score_product(
         less(10, "fewer than 3 competitors tracked")
     if p.data_source == "csv_import":
         less(10, "imported file, not a live source")
-    less(5, "supplier part is provisional until Phase 6")
+    if not sup_verified:
+        less(5, "no verified supplier yet")
     if price is not None and saved_calc is None:
         less(10, "profit uses an assumed purchase cost; enter your costs in the profit calculator")
     if not fees_verified:
@@ -303,7 +330,8 @@ def score_product(
         risks.append("Restricted product category")
     if "counterfeit_prone" in flags:
         risks.append("Counterfeit-prone or brand-sensitive")
-    risks.append("Unverified supplier")
+    if not sup_verified:
+        risks.append("Unverified supplier")
     if not fees_verified:
         risks.append("Incomplete Amazon fee data")
     if margin_pct is not None and margin_pct < target_margin:
@@ -324,6 +352,9 @@ def recalculate_all(db: Session, now: datetime | None = None) -> int:
     target = float(profile.target_margin_pct) if profile else 20.0
     schedule = load_schedule(db)
     calcs = latest_calcs(db)
+    from app.services.suppliers import availability
+
+    supply = availability(db)
 
     trend_rows = db.execute(select(SearchTrendPoint.keyword, SearchTrendPoint.period_start, SearchTrendPoint.value)).all()
     trends: dict[str, list[tuple[datetime, int]]] = {}
@@ -346,7 +377,8 @@ def recalculate_all(db: Session, now: datetime | None = None) -> int:
             db.add(ca)
         pts = points_from_snapshots(p.snapshots)
         r = score_product(p, pts, a, pmin, pmax, trends.get((p.trend_keyword or "").lower()), now,
-                          schedule=schedule, saved_calc=calcs.get(p.id), target_margin=target)
+                          schedule=schedule, saved_calc=calcs.get(p.id), target_margin=target,
+                          supplier=supply.get(p.id))
         comps = [asdict(c) for c in r.components]
         prev = latest_scores.get(p.id)
         if prev and prev.version == VERSION and prev.total == r.total and prev.confidence == r.confidence and prev.components == comps:

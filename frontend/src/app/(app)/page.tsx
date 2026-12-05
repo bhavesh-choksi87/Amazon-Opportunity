@@ -141,7 +141,7 @@ export default function DashboardPage() {
             <CardTitle>Top opportunities passing your filters<Help text={HELP.score} /></CardTitle>
             <CardDescription>
               Highest opportunity scores first, with confidence shown separately. Profit and supplier parts of the
-              score are provisional until you enter your own costs and verify suppliers (Phase 6), so treat these as products to research, not to buy.
+              score are provisional until you enter your own costs and verify a supplier, so treat these as products to research, not to buy.
             </CardDescription>
           </CardHeader>
           <CardContent className="px-0">

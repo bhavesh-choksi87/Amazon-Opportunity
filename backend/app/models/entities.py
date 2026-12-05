@@ -341,3 +341,85 @@ class AIRun(Base):
     input_tokens: Mapped[int | None] = mapped_column(Integer)
     output_tokens: Mapped[int | None] = mapped_column(Integer)
     used_simulated_data: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+SUPPLIER_STATUSES = ("lead", "contacted", "verified", "rejected")
+
+
+class Supplier(Base):
+    """An Indian supplier the user is researching. Every field is something the user entered, imported or saved
+    from a search result; nothing is invented. `status` stays "lead" until the user works through the verification
+    checklist, and only becomes "verified" when every required check has been ticked."""
+
+    __tablename__ = "suppliers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))  # supplier / contact name as listed
+    company_name: Mapped[str | None] = mapped_column(String(200))
+    website: Mapped[str | None] = mapped_column(Text)
+    city: Mapped[str | None] = mapped_column(String(80), index=True)
+    state: Mapped[str | None] = mapped_column(String(80))
+    address: Mapped[str | None] = mapped_column(Text)
+    categories: Mapped[list[str]] = mapped_column(JSON, default=list)  # product categories they supply
+    # Contact details only when publicly provided and permitted; where they came from goes in contact_source.
+    contact_person: Mapped[str | None] = mapped_column(String(200))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    email: Mapped[str | None] = mapped_column(String(200))
+    contact_source: Mapped[str | None] = mapped_column(String(300))
+    catalogue_url: Mapped[str | None] = mapped_column(Text)
+    gstin: Mapped[str | None] = mapped_column(String(20))
+    # None = not known yet
+    gst_invoice: Mapped[bool | None] = mapped_column(Boolean)
+    custom_packaging: Mapped[bool | None] = mapped_column(Boolean)
+    private_label: Mapped[bool | None] = mapped_column(Boolean)
+    # The user's own 1-5 ratings, filled in as they deal with the supplier
+    quality_rating: Mapped[int | None] = mapped_column(Integer)
+    communication_rating: Mapped[int | None] = mapped_column(Integer)
+    reliability_rating: Mapped[int | None] = mapped_column(Integer)
+
+    status: Mapped[str] = mapped_column(String(20), default="lead", index=True)
+    # {step_key: {"done": bool, "at": iso, "by": user, "note": str}}
+    verification: Mapped[dict] = mapped_column(JSON, default=dict)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_contacted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    notes: Mapped[str | None] = mapped_column(Text)
+
+    source: Mapped[str] = mapped_column(String(40), default="manual")  # manual | csv_import | web_search | demo
+    source_url: Mapped[str | None] = mapped_column(Text)  # the listing or search result it came from
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    created_by: Mapped[str | None] = mapped_column(String(120))
+
+    quotes: Mapped[list["SupplierQuote"]] = relationship(
+        back_populates="supplier", cascade="all, delete-orphan", order_by="SupplierQuote.quoted_at.desc()"
+    )
+
+
+class SupplierQuote(Base):
+    """A price a supplier actually quoted to the user, for one of their products (or a product description)."""
+
+    __tablename__ = "supplier_quotes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    supplier_id: Mapped[int] = mapped_column(ForeignKey("suppliers.id", ondelete="CASCADE"), index=True)
+    product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id", ondelete="SET NULL"), index=True)
+    item_description: Mapped[str | None] = mapped_column(Text)  # what was quoted, in the supplier's words
+    unit_price: Mapped[Decimal] = mapped_column(Numeric(12, 2))  # per unit, excluding GST
+    gst_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    moq: Mapped[int | None] = mapped_column(Integer)
+    sample_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    freight_per_unit: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))  # delivery to you, per unit
+    lead_time_days: Mapped[int | None] = mapped_column(Integer)
+    gst_invoice: Mapped[bool | None] = mapped_column(Boolean)
+    custom_packaging: Mapped[bool | None] = mapped_column(Boolean)
+    packaging_notes: Mapped[str | None] = mapped_column(Text)
+    quoted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    valid_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    quote_source: Mapped[str | None] = mapped_column(String(300))  # e.g. "WhatsApp from Ramesh, 3 Dec"
+    notes: Mapped[str | None] = mapped_column(Text)
+    is_simulated: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_by: Mapped[str | None] = mapped_column(String(120))
+
+    supplier: Mapped[Supplier] = relationship(back_populates="quotes")

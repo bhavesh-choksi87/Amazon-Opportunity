@@ -8,6 +8,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { CompetitionBadge, ConfidenceBadge, ErrorBox, Help, RankChange, ScorePill, SourceBadge, StatusBadge, useApi } from "@/components/common";
 import { InvestmentReportCard } from "@/components/ai-report";
 import { ProductAnalysis } from "@/components/product-analysis";
+import { QuoteComparisonCard } from "@/components/suppliers";
 import { Button } from "@/components/ui/button";
 import { Table, Td, Th } from "@/components/ui/table";
 import { useCompare } from "@/lib/compare";
@@ -252,6 +253,9 @@ function ProductView() {
 
       <h2 className="mb-3 mt-8 text-sm font-semibold">Analysis</h2>
       <ProductAnalysis p={p} tick={`${p.last_updated_at}|${p.trend_keyword}|${p.opportunity_score}`} onChange={reload} />
+
+      <h2 className="mb-3 mt-8 text-sm font-semibold">Suppliers</h2>
+      <QuoteComparisonCard productId={p.id} onChange={reload} />
 
       <h2 className="mb-3 mt-8 text-sm font-semibold">AI opinion</h2>
       <InvestmentReportCard productId={p.id} simulated={p.is_simulated} />
