@@ -24,13 +24,13 @@ const NAV = [
   { href: "/fees", label: "Amazon Fees", icon: Receipt },
   { href: "/reviews", label: "Review Intelligence", icon: MessageSquareText },
   { href: "/assistant", label: "AI Assistant", icon: Bot },
+  { href: "/suppliers", label: "Suppliers", icon: Building2 },
   { href: "/sources", label: "Data Sources", icon: Database },
   { href: "/settings", label: "Investment Profile", icon: Settings },
 ];
 
 // Modules from the brief that later phases add. Shown so the roadmap is visible, but not clickable.
 const PLANNED = [
-  { label: "Suppliers", icon: Building2, phase: 6 },
   { label: "Watchlist & Alerts", icon: Eye, phase: 7 },
   { label: "Reports", icon: FileBarChart, phase: 8 },
 ];

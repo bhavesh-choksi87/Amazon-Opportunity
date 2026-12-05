@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     keepa_api_key: str = ""
     keepa_domain_id: int = 10  # Keepa domain 10 = amazon.in
     keepa_timeout_seconds: float = 30.0
+    # Supplier web search (Phase 6): Brave Search API, an authorised web search API. Optional.
+    brave_search_api_key: str = ""
 
     # --- AI (Anthropic Claude API) ---
     # Without a key every AI feature is switched off and says so; the app never shows made-up AI output.

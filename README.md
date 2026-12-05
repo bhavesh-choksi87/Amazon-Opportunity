@@ -1,12 +1,25 @@
 # Amazon Opportunity Intelligence
 
 A research tool for finding beginner-friendly products to source in India and sell on Amazon.in.
-Phases 1 (foundation), 2 (product research), 3 (analytics and scoring), 4 (profitability) and 5 (AI with Claude) of the 9-phase plan in the project brief are done.
+Phases 1 (foundation), 2 (product research), 3 (analytics and scoring), 4 (profitability), 5 (AI with Claude) and 6 (suppliers) of the 9-phase plan in the project brief are done.
 
 > **About the data.** Until you add a Keepa API key or import a file, the app shows **simulated demo
 > products** (ASINs starting `DEMO`, titles ending "(simulated)", an amber "Simulated" badge everywhere).
 > They are not real Amazon listings. Sales volumes are never invented: a demand figure appears only
 > when a provider supplies one, with its source.
+
+## What's new in Phase 6 (suppliers)
+
+| Area | What you get |
+|---|---|
+| Supplier database | Suppliers page: name, company, website, city/state (Mumbai, Thane, Navi Mumbai, Pune, Ahmedabad, Surat, Rajkot, Delhi, Jaipur, Bengaluru, Chennai as presets), categories, contact details (only as published or given, with where they came from), GSTIN, catalogue, GST invoice / custom packaging / private label, your 1-5 quality, communication and reliability ratings, last contacted, notes |
+| Supplier search | Directory links (IndiaMART, TradeIndia, Udaan, manufacturer sites) open in your own browser. Optional in-app web results through the **Brave Search API** (`BRAVE_SEARCH_API_KEY`; Brave's monthly $5 credit covers about 1,000 searches), each saveable as a lead. Nothing is scraped |
+| Quotes and comparison | Quotes per supplier and product (price excl. GST, GST %, MOQ, freight, sample price, delivery days, invoice, packaging, validity, where it came from). Each product page compares its quotes on the brief's 8 criteria (price, MOQ, quality, communication, delivery, invoice, packaging, reliability), shows landed cost, % of selling price, first-order cash vs budget and the margin from the profit calculator. "Use costs" saves a profit calculation from a quote, which the score then uses |
+| Verification workflow | A checklist per supplier: GSTIN active and matching (with an offline GSTIN format and check-digit test), address confirmed, price/MOQ in writing, GST invoice, sample checked (required), plus references and a trial order (optional). A supplier is **verified only when every required check is ticked**; unticking one, or changing the GSTIN, takes it back out |
+| Import | CSV/Excel supplier sheets, optional quote columns and ASIN per row. Everyone imports as a lead; a "verified" column is ignored |
+| Score | Supplier availability (5 pts, score v3): a verified supplier's quote for the product = 5, a verified supplier in the category = 4, unverified quotes or leads = 3 (provisional), nothing = by product type, max 3. "Unverified supplier" risk and the confidence deduction go away once a verified supplier exists |
+
+Demo mode adds three suppliers marked "(simulated)" with quotes on two demo products, so the comparison has something to show. They have no contact details, cannot be verified and only count towards simulated products.
 
 ## What's new in Phase 5 (AI with Claude)
 
@@ -53,7 +66,7 @@ nothing AI-generated is shown anywhere; the app never shows placeholder or inven
 - **Trends need 3+ readings** in a period; each end of the period is the median of up to 3 readings, so one odd reading can't create a trend. Lower rank = better is handled throughout.
 - **Low reviews ≠ low competition.** Many sellers or very strong competitor ranks still add difficulty points.
 - **Provisional parts are capped**: profit margin uses assumed costs until you save your own (max 14 of 20),
-  and supplier availability is by product type only until verified suppliers in Phase 6 (max 3 of 5). Both lower confidence.
+  and supplier availability is by product type only until you save suppliers (max 3 of 5, and only 5 once a verified supplier has quoted). Both lower confidence.
 - Scores recalculate automatically after every search, refresh, import, profile change or keyword link.
 
 ## What Phase 2 added
@@ -219,6 +232,10 @@ Phase 5 adds (with a fake Claude client, no real calls): flexible review-file pa
 AI switched off without a key, invented review IDs and quotes being dropped or replaced, our own counts and
 percentages, refusals reported rather than faked, at most 5 valid picks with budget totals computed by the
 app, the per-niche shortlist cap, and investment reports carrying simulated-data and assumed-cost labels.
+Phase 6 adds: GSTIN check digits, leads never becoming verified without every required check (and dropping back when one is
+unticked or the GSTIN changes), quote landed cost, MOQ cash and criteria scores with unknowns left unscored, using a
+quote's costs in the profit calculator, supplier CSV import ignoring verification columns, Brave Search with a mocked
+API, and simulated suppliers counting only towards simulated products.
 
 ## Engineering decisions
 

@@ -179,7 +179,7 @@ export const HELP: Record<string, string> = {
   score: "Opportunity score out of 100, from a fixed formula in the brief: demand 25, growth 15, competition 15, profit margin 20, review opportunity 10, suppliers 5, shipping risk 5, seasonality 5. It is a research aid, not a guarantee.",
   scoreConfidence: "How much to trust the score (0-100), kept separate from the score. Missing data, short history, few competitors, imported or simulated data and the parts not built yet all lower it.",
   competition: "How hard it would be to win sales against the listings already there: LOW, MODERATE, HIGH or VERY HIGH. Each point added is explained.",
-  provisional: "Provisional: based on an assumption (for example a purchase cost of 30% of price until you save your own costs in the profit calculator, or unverified suppliers until Phase 6). Capped so it cannot inflate the score.",
+  provisional: "Provisional: based on an assumption (for example a purchase cost of 30% of price until you save your own costs in the profit calculator, or no verified supplier yet). Capped so it cannot inflate the score.",
   searchInterest: "Google's relative search interest (0-100) for a phrase in India, from a CSV you download from Google Trends. 100 is the peak in that file, not a search count.",
   contribution: "What each sale leaves you after the product, packing, Amazon fees, shipping, ads and an allowance for returns and damage. It is NOT taxable profit: income tax and your fixed costs still come out of it.",
   margin: "Contribution as a % of the price without GST. The brief asks for at least 20%.",
@@ -282,3 +282,54 @@ export type InvestmentReport = AIRun<{
   what_to_verify: string[]; supplier_questions: string[]; sample_plan: string;
 }>;
 export const AI_LABEL = "AI opinion from Claude, based only on the data shown. It can be wrong: check before you spend money.";
+
+// ---- Phase 6: suppliers ----
+export type SupplierStatus = "lead" | "contacted" | "verified" | "rejected";
+export const SUPPLIER_STATUS_LABELS: Record<SupplierStatus, string> = {
+  lead: "Lead (unverified)", contacted: "Contacted", verified: "Verified", rejected: "Rejected",
+};
+export type GstinCheck = { gstin: string; valid_format: boolean; state: string | null; pan?: string; message: string };
+export type Supplier = {
+  id: number; name: string; company_name: string | null; website: string | null; city: string | null; state: string | null;
+  address: string | null; categories: string[]; contact_person: string | null; phone: string | null; email: string | null;
+  contact_source: string | null; catalogue_url: string | null; gstin: string | null; gstin_check: GstinCheck | null;
+  gst_invoice: boolean | null; custom_packaging: boolean | null; private_label: boolean | null;
+  quality_rating: number | null; communication_rating: number | null; reliability_rating: number | null;
+  status: SupplierStatus; verified_at: string | null; last_contacted_at: string | null; notes: string | null;
+  source: string; source_url: string | null; is_simulated: boolean; created_at: string; updated_at: string;
+  quote_count: number; verification_missing: string[];
+};
+export type VerificationStep = { key: string; label: string; how: string; required: boolean; done: boolean; at: string | null; by: string | null; note: string | null };
+export type SupplierQuote = {
+  id: number; supplier_id: number; product_id: number | null; product_title: string | null; product_asin: string | null;
+  item_description: string | null; unit_price: string; gst_pct: string | null; moq: number | null; sample_price: string | null;
+  freight_per_unit: string | null; lead_time_days: number | null; gst_invoice: boolean | null; custom_packaging: boolean | null;
+  packaging_notes: string | null; quoted_at: string; valid_until: string | null; quote_source: string | null; notes: string | null;
+  is_simulated: boolean; created_at: string;
+};
+export type SupplierDetail = Supplier & { verification: VerificationStep[]; quotes: SupplierQuote[] };
+export type SupplierList = { items: Supplier[]; counts: Partial<Record<SupplierStatus, number>> };
+export type SupplierMeta = {
+  hubs: string[]; steps: { key: string; label: string; how: string; required: boolean }[];
+  criteria: { key: string; label: string }[];
+  web_search: { configured: boolean; provider: string; setup: string }; gst_portal_url: string;
+};
+export type DirectoryLink = { name: string; url: string; note: string };
+export type SupplierSearch = {
+  query: string; city: string | null; links: DirectoryLink[]; configured: boolean; error: string | null; note: string;
+  results: { title: string; url: string; description: string; site: string; saved_supplier_id: number | null }[];
+};
+export type QuoteRow = {
+  quote_id: number; supplier_id: number; supplier_name: string; company_name: string | null; city: string | null;
+  supplier_status: SupplierStatus; is_simulated: boolean; unit_price: number; gst_pct: number | null; freight_per_unit: number | null;
+  landed_unit: number; landed_unit_incl_gst: number; moq: number | null; moq_cash: number | null; moq_budget_pct: number | null;
+  sample_price: number | null; lead_time_days: number | null; gst_invoice: boolean | null; custom_packaging: boolean | null;
+  private_label: boolean | null; sourcing_pct: number | null; quoted_at: string; valid_until: string | null; expired: boolean;
+  quote_source: string | null; item_description: string | null; notes: string | null;
+  margin: { margin_pct: number; contribution: number; meets_target: boolean; working_capital: number; channel_label: string } | null;
+  criteria: Record<string, number | null>; criteria_known: number; overall: number | null; warnings: string[];
+};
+export type QuoteComparison = {
+  product_id: number; selling_price: number | null; budget: number; quotes: QuoteRow[]; recommendation: string | null;
+  criteria: { key: string; label: string }[]; method: string; is_simulated: boolean;
+};

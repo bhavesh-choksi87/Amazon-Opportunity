@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.integrations import supplier_search
 from app.integrations.base import ProductProvider
 from app.integrations.demo import DemoProvider
 from app.integrations.keepa import KeepaProvider
@@ -75,12 +76,24 @@ def list_sources() -> list[SourceInfo]:
         ),
         SourceInfo(
             name="suppliers",
-            label="Supplier directories",
+            label="Supplier web search (Brave Search API)",
             kind="live",
-            status="planned",
+            status="configured" if supplier_search.is_configured() else "not_configured",
             priority=5,
-            description="Indian supplier research via authorised search APIs and manual import.",
-            setup="Planned for Phase 6 (suppliers).",
+            description="Finds Indian supplier pages (IndiaMART, TradeIndia, manufacturer sites) through an authorised web search API. "
+                        "Results are saved as unverified leads only when you choose. Directory search links work without a key.",
+            setup="Optional. Create a Search API key at api-dashboard.search.brave.com (Brave adds a $5 credit each month, about "
+                  "1,000 searches) and set BRAVE_SEARCH_API_KEY on the backend, then redeploy.",
+            docs_url="https://api-dashboard.search.brave.com/documentation/services/web-search",
+        ),
+        SourceInfo(
+            name="supplier_import",
+            label="Supplier CSV / Excel import",
+            kind="import",
+            status="available",
+            priority=5,
+            description="Import your own supplier sheet. Optional price, MOQ and ASIN columns create quotes. Everyone starts as a lead.",
+            setup="Use Suppliers > Import. Needs at least a supplier or company name column.",
         ),
         SourceInfo(
             name="demo",

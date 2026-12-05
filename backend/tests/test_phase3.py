@@ -220,7 +220,7 @@ def test_analysis_endpoint(client):
     seed(client)
     pid = client.get("/api/products").json()["items"][0]["id"]
     a = client.get(f"/api/products/{pid}/analysis").json()
-    assert a["score"]["version"] == "v2" and len(a["score"]["components"]) == 8
+    assert a["score"]["version"] == "v3" and len(a["score"]["components"]) == 8
     assert a["competition"]["competitors"] and a["trends"]["windows"]["30"]["observations"] > 0
     assert len(a["score_history"]) == 1
     # rescoring unchanged data does not add history rows

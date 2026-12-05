@@ -4,7 +4,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import ai, analytics, auth, dashboard, discovery, products, profit
+from app.api.routes import (
+    ai,
+    analytics,
+    auth,
+    dashboard,
+    discovery,
+    products,
+    profit,
+    suppliers,
+)
 from app.core.config import get_settings
 
 logging.basicConfig(level=logging.INFO)
@@ -51,6 +60,7 @@ app.include_router(discovery.router)
 app.include_router(analytics.router)
 app.include_router(profit.router)
 app.include_router(ai.router)
+app.include_router(suppliers.router)
 
 
 def seed_demo() -> None:
@@ -73,6 +83,12 @@ def seed_demo() -> None:
         if not db.scalar(select(func.count()).select_from(ProductCategory).where(ProductCategory.source == "demo")):
             for root in load_categories(db, "demo", None):
                 load_categories(db, "demo", root.external_id)
+        from app.services.suppliers import seed_demo_suppliers
+
+        if seed_demo_suppliers(db):  # only on a database with no suppliers at all
+            from app.services.scoring import recalculate_all
+
+            recalculate_all(db)
 
 
 def rescore_if_formula_changed() -> None:
