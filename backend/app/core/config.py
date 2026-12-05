@@ -48,6 +48,15 @@ class Settings(BaseSettings):
     keepa_domain_id: int = 10  # Keepa domain 10 = amazon.in
     keepa_timeout_seconds: float = 30.0
 
+    # Amazon Selling Partner API (SP-API), self-authorised private app. Off until all three are set.
+    # LWA = "Login with Amazon": the app's client ID/secret and the refresh token from self-authorisation.
+    sp_api_client_id: str = Field("", validation_alias=AliasChoices("SP_API_CLIENT_ID", "LWA_CLIENT_ID"))
+    sp_api_client_secret: str = Field("", validation_alias=AliasChoices("SP_API_CLIENT_SECRET", "LWA_CLIENT_SECRET"))
+    sp_api_refresh_token: str = Field("", validation_alias=AliasChoices("SP_API_REFRESH_TOKEN", "LWA_REFRESH_TOKEN"))
+    sp_api_marketplace_id: str = "A21TJRUUN4KGV"  # Amazon.in
+    sp_api_endpoint: str = "https://sellingpartnerapi-eu.amazon.com"  # India is served by the Europe endpoint
+    sp_api_timeout_seconds: float = 30.0
+
     # --- AI (Anthropic Claude API) ---
     # Without a key every AI feature is switched off and says so; the app never shows made-up AI output.
     anthropic_api_key: str = ""
@@ -90,6 +99,10 @@ class Settings(BaseSettings):
     @property
     def token_secret(self) -> str:
         return self.app_secret or hashlib.sha256(f"aoi-session:{self.app_password}".encode()).hexdigest()
+
+    @property
+    def sp_api_enabled(self) -> bool:
+        return bool(self.sp_api_client_id and self.sp_api_client_secret and self.sp_api_refresh_token)
 
     @property
     def ai_enabled(self) -> bool:

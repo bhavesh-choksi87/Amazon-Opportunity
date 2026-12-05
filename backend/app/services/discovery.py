@@ -7,9 +7,23 @@ from datetime import datetime, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.integrations.base import DiscoveryRequest, DiscoveryResult, HistoryPoint, ProductRecord, ProviderError, UsageRecord
+from app.integrations.base import (
+    DiscoveryRequest,
+    DiscoveryResult,
+    HistoryPoint,
+    ProductRecord,
+    ProviderError,
+    UsageRecord,
+)
 from app.integrations.registry import get_provider
-from app.models import ApiUsage, AuditLog, DiscoveryRun, Product, ProductCategory, ProductSnapshot
+from app.models import (
+    ApiUsage,
+    AuditLog,
+    DiscoveryRun,
+    Product,
+    ProductCategory,
+    ProductSnapshot,
+)
 from app.services.screening import ScreeningFilters, compute_flags, passes
 
 log = logging.getLogger(__name__)
@@ -61,6 +75,7 @@ def upsert_record(db: Session, record: ProductRecord, source: str, refresh: bool
     elif product.is_simulated and not record.is_simulated:
         product.data_source = source  # real data replaces simulated data
 
+    old_price, old_rank = (None, None) if created else (product.current_price, product.sales_rank)
     for f in UPDATABLE_FIELDS:
         if refresh and not created and f in REFRESH_SKIP_FIELDS:
             continue
@@ -68,6 +83,14 @@ def upsert_record(db: Session, record: ProductRecord, source: str, refresh: bool
         # Never overwrite an observed value with "unknown"
         if value is not None or created:
             setattr(product, f, value)
+    # Sources without history (SP-API, files) send one reading: the value it replaces becomes "previous".
+    if not created and not record.history:
+        if record.previous_price is None and record.current_price is not None and old_price is not None \
+                and old_price != record.current_price:
+            product.previous_price = old_price
+        if record.previous_sales_rank is None and record.sales_rank is not None and old_rank is not None \
+                and old_rank != record.sales_rank:
+            product.previous_sales_rank = old_rank
     product.last_updated_at = now
     db.flush()
 

@@ -38,6 +38,7 @@ Both projects run in Singapore (`sin1`, set in each folder's `vercel.json`), the
 | `APP_SECRET` | Any long random text, e.g. 40 mixed letters and numbers | Recommended. Changing it later signs everyone out |
 | `ANTHROPIC_API_KEY` | Your Claude API key from https://platform.claude.com | Optional. AI features stay off without it |
 | `KEEPA_API_KEY` | Your Keepa key | Optional. The app shows simulated demo products without it |
+| `SP_API_CLIENT_ID`, `SP_API_CLIENT_SECRET`, `SP_API_REFRESH_TOKEN` | Your Amazon SP-API app keys | Optional. Free live Amazon.in data once you are a seller; see [SP_API_SETUP.md](SP_API_SETUP.md) |
 | `SEED_DEMO_DATA` | `true` to load the demo products, `false` to start empty | Optional (default `true`) |
 
 5. Click **Deploy**. This first deploy may show errors because there is no database yet. That's expected; carry on with Step 2.
@@ -90,7 +91,7 @@ After changing a setting under **Settings → Environment Variables**, redeploy 
   - The **Vercel Hobby** plan is free with monthly usage limits. A one-person research tool should fit within them.
   - Vercel's fair-use rules expect commercial projects to be on **Pro** ($20 a month including $20 of usage credit). Check https://vercel.com/pricing and decide what fits your situation.
   - The **Neon free plan** includes 1 GB of storage per project.
-  - Keepa and the Claude API bill you separately.
+  - Keepa and the Claude API bill you separately. Amazon's SP-API is free for sellers (see [SP_API_SETUP.md](SP_API_SETUP.md)).
 - **Your keys stay on the server.** All keys live in the backend project's settings. The browser only ever talks to the frontend, which passes requests on to the backend.
 - **The backend address is public, but locked.** Anyone can reach it, but every request apart from `/api/health` and the sign-in page needs your password.
 

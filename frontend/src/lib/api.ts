@@ -195,6 +195,11 @@ export const HELP: Record<string, string> = {
 export type Channel = "fba" | "easy_ship" | "self_ship";
 export type Zone = "local" | "regional" | "national";
 export type FeeOverrides = { referral_pct: number | null; closing: number | null; weight_handling: number | null; pick_pack: number | null; storage: number | null };
+export type AmazonFeeEstimate = {
+  available: boolean; reason?: string; asin?: string; channel?: Channel; selling_price?: number; note?: string;
+  lines?: { fee_type: string; amount: number; tax: number }[]; total_ex_gst?: number; total_incl_gst?: number | null;
+  overrides?: Partial<FeeOverrides>; estimated_at?: string | null;
+};
 export type ProfitInputs = {
   selling_price: number; purchase_cost: number; category: string | null; channel: Channel; zone: Zone;
   product_gst_pct: number; purchase_gst_pct: number; itc_claimable: boolean; inbound_transport: number; packaging: number;

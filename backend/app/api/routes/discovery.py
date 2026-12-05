@@ -9,7 +9,7 @@ from app.core.db import get_db
 from app.integrations.base import DiscoveryRequest, FinderFilters, ProviderError
 from app.integrations.categories import PREFERRED_CATEGORIES
 from app.integrations.file_import import parse_file
-from app.integrations.registry import list_sources
+from app.integrations.registry import DISCOVERY_SOURCES, list_sources
 from app.models import ApiUsage, DiscoveryRun, Product, ProductCategory
 from app.schemas.api import (
     CategoryLoadIn,
@@ -23,7 +23,12 @@ from app.schemas.api import (
     UsageOut,
 )
 from app.services.categories import descendant_ids
-from app.services.discovery import ingest_records, load_categories, refresh_products, run_discovery
+from app.services.discovery import (
+    ingest_records,
+    load_categories,
+    refresh_products,
+    run_discovery,
+)
 
 router = APIRouter(prefix="/api", tags=["discovery"])
 
@@ -42,7 +47,7 @@ def preferred_categories(_user: CurrentUser = Depends(get_current_user)):
 
 @router.post("/discovery/run", response_model=DiscoveryRunOut)
 def start_run(body: DiscoveryRunIn, db: Session = Depends(get_db), user: CurrentUser = Depends(get_current_user)):
-    if body.source not in {"keepa", "demo"}:
+    if body.source not in DISCOVERY_SOURCES:
         raise HTTPException(400, f"Source '{body.source}' cannot run discovery yet")
     if body.mode == "keyword" and not (body.keyword or "").strip():
         raise HTTPException(422, "Keyword search needs a keyword")
@@ -57,7 +62,7 @@ def start_run(body: DiscoveryRunIn, db: Session = Depends(get_db), user: Current
 @router.post("/discovery/refresh", response_model=DiscoveryRunOut)
 def refresh(body: RefreshIn, db: Session = Depends(get_db), user: CurrentUser = Depends(get_current_user)):
     """Take a new observation of tracked products, so their history builds up over time."""
-    if body.source not in {"keepa", "demo"}:
+    if body.source not in DISCOVERY_SOURCES:
         raise HTTPException(400, f"Source '{body.source}' cannot refresh products")
     return refresh_products(db, body.source, body.product_ids, body.limit, user.id)
 

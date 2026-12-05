@@ -13,10 +13,17 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import CurrentUser, get_current_user
 from app.core.db import get_db
+from app.integrations.base import ProviderError
+from app.integrations.sp_api import SpApiProvider
 from app.models import AuditLog, Product, ProfitCalculation
 from app.services.fees import default_schedule, validate_schedule
 from app.services.profit import ProfitInputs, full_analysis
-from app.services.profit_store import defaults_for_product, get_schedule_row, latest_profile, load_schedule
+from app.services.profit_store import (
+    defaults_for_product,
+    get_schedule_row,
+    latest_profile,
+    load_schedule,
+)
 from app.services.scoring import recalculate_all
 
 router = APIRouter(prefix="/api", tags=["profitability"])
@@ -67,6 +74,13 @@ class ProfitIn(BaseModel):
         d = self.model_dump()
         d["fee_overrides"] = {k: v for k, v in d["fee_overrides"].items() if v is not None}
         return ProfitInputs(**{k: v for k, v in d.items() if k in names})
+
+
+class AmazonFeesIn(BaseModel):
+    product_id: int | None = None
+    asin: str | None = Field(None, min_length=10, max_length=10)
+    selling_price: float = Field(..., gt=0, le=1_000_000)
+    channel: Literal["fba", "easy_ship", "self_ship"] = "easy_ship"
 
 
 class SaveIn(ProfitIn):
@@ -198,3 +212,35 @@ def list_saved(db: Session = Depends(get_db), _user: CurrentUser = Depends(get_c
                       .join(Product, Product.id == ProfitCalculation.product_id, isouter=True)
                       .order_by(ProfitCalculation.created_at.desc()).limit(200)).all()
     return [{**_calc_out(c), "product_title": t, "asin": a, "is_simulated": s} for c, t, a, s in rows]
+
+
+@router.post("/profit/amazon-fees")
+def amazon_fee_estimate(body: AmazonFeesIn, db: Session = Depends(get_db), user: CurrentUser = Depends(get_current_user)):
+    """Amazon's own fee estimate for an ASIN at a price, via SP-API (getMyFeesEstimateForASIN).
+
+    Returns calculator overrides so the profit calculator can use Amazon's figures instead of the
+    estimated fee schedule. Off (available=false) until SP-API credentials are set.
+    """
+    provider = SpApiProvider()
+    if not provider.is_configured():
+        return {"available": False, "reason": "Amazon SP-API is not connected. Set the SP-API keys on the backend (see SP_API_SETUP.md)."}
+    asin = (body.asin or "").strip().upper() or None
+    if asin is None and body.product_id is not None:
+        p = db.get(Product, body.product_id)
+        if p is None:
+            raise HTTPException(404, "Product not found")
+        if p.is_simulated:
+            return {"available": False, "reason": "This is a simulated demo product, so Amazon has no fees for it."}
+        asin = p.asin
+    if not asin:
+        raise HTTPException(422, "Give a product or an ASIN")
+    try:
+        est = provider.fee_estimate(asin, body.selling_price, fba=body.channel == "fba")
+    except ProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    note = "Amazon's estimate for this ASIN and price (before GST)."
+    if body.channel != "fba":
+        note += " For Easy Ship and Self Ship it covers referral and closing fees only; delivery fees still come from your fee schedule."
+    db.add(AuditLog(user_id=user.id, action="profit.amazon_fees", detail={"asin": asin, "price": body.selling_price, "channel": body.channel}))
+    db.commit()
+    return {"available": True, "asin": asin, "channel": body.channel, "selling_price": body.selling_price, "note": note, **est}

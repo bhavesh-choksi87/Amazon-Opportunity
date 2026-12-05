@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Label, Select } from "@/components/ui/input";
 import { Table, Td, Th } from "@/components/ui/table";
 import {
-  api, HELP, type Channel, type ProductPage, type ProductProfit, type ProfitAnalysis, type ProfitInputs, type ProfitResult, type SavedCalc,
+  api, HELP, type AmazonFeeEstimate, type Channel, type ProductPage, type ProductProfit, type ProfitAnalysis, type ProfitInputs, type ProfitResult, type SavedCalc,
 } from "@/lib/api";
 import { cn, formatDate, formatINR, formatNum } from "@/lib/utils";
 
@@ -98,6 +98,22 @@ function Calculator({ productId, initial, onSaved }: { productId: number | null;
   const [msg, setMsg] = useState<string | null>(null);
   const set = <K extends keyof ProfitInputs>(k: K, v: ProfitInputs[K]) => setInp((s) => ({ ...s, [k]: v }));
   const setO = (k: keyof ProfitInputs["fee_overrides"], v: number | null) => setInp((s) => ({ ...s, fee_overrides: { ...s.fee_overrides, [k]: v } }));
+  const [amzFees, setAmzFees] = useState<{ busy: boolean; est: AmazonFeeEstimate | null; error: string | null }>({ busy: false, est: null, error: null });
+
+  async function fetchAmazonFees() {
+    if (!productId) return;
+    setAmzFees({ busy: true, est: null, error: null });
+    try {
+      const est = await api<AmazonFeeEstimate>("/profit/amazon-fees", {
+        method: "POST", body: JSON.stringify({ product_id: productId, selling_price: inp.selling_price, channel: inp.channel }),
+      });
+      if (est.available && est.overrides) {
+        const o = est.overrides;
+        setInp((s) => ({ ...s, fee_overrides: { ...s.fee_overrides, ...o } }));
+      }
+      setAmzFees({ busy: false, est, error: null });
+    } catch (e) { setAmzFees({ busy: false, est: null, error: (e as Error).message }); }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -180,7 +196,25 @@ function Calculator({ productId, initial, onSaved }: { productId: number | null;
             <Num label="Height (cm)" value={inp.height_cm} nullable onChange={(v) => set("height_cm", v)} />
             {inp.channel === "fba" && <Num label="Months in FBA storage" value={inp.storage_months} onChange={(v) => set("storage_months", v ?? 0)} />}
             {inp.channel === "self_ship" && <Num label="Your courier cost (₹/order)" value={inp.self_ship_courier_cost} nullable onChange={(v) => set("self_ship_courier_cost", v)} />}
-            <details className="col-span-2 text-sm">
+            {productId && !initial.simulated && (
+              <div className="col-span-2 space-y-1 rounded-md border border-dashed border-border p-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" disabled={amzFees.busy} onClick={fetchAmazonFees}>
+                    {amzFees.busy ? "Asking Amazon…" : "Use Amazon's fee estimate"}
+                  </Button>
+                  <Help text="Asks Amazon (Selling Partner API) for its own fees on this ASIN at this price and channel, and puts them in the fee boxes below. Needs SP-API connected. Click again after changing the price or channel." />
+                </div>
+                {amzFees.error && <div className="text-xs text-red-700">{amzFees.error}</div>}
+                {amzFees.est && !amzFees.est.available && <div className="text-xs text-muted">{amzFees.est.reason}</div>}
+                {amzFees.est?.available && (
+                  <div className="text-xs text-muted">
+                    {amzFees.est.note} At ₹{formatNum(amzFees.est.selling_price ?? 0)}:{" "}
+                    {amzFees.est.lines?.map((l) => `${l.fee_type.replace(/Fee$/, "")} ₹${l.amount.toFixed(2)}`).join(", ")}.
+                  </div>
+                )}
+              </div>
+            )}
+            <details className="col-span-2 text-sm" open={!!amzFees.est?.available || undefined}>
               <summary className="cursor-pointer text-primary">Replace a fee with your own figure</summary>
               <div className="mt-2 grid grid-cols-2 gap-3">
                 <Num label="Referral %" value={inp.fee_overrides.referral_pct} nullable onChange={(v) => setO("referral_pct", v)} />
