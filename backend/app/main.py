@@ -18,8 +18,11 @@ async def lifespan(_app: FastAPI):
         from app.core.migrate import upgrade_to_head
 
         upgrade_to_head()
-    seed_demo()
-    rescore_if_formula_changed()
+    from app.core.migrate import startup_lock
+
+    with startup_lock():  # instances start together after a deploy: let one seed, the rest find it done
+        seed_demo()
+        rescore_if_formula_changed()
     yield
 
 
