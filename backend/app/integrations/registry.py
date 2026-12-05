@@ -9,6 +9,10 @@ from dataclasses import dataclass
 from app.integrations.base import ProductProvider
 from app.integrations.demo import DemoProvider
 from app.integrations.keepa import KeepaProvider
+from app.integrations.sp_api import SpApiProvider
+
+# Sources that can run discovery and refresh tracked products
+DISCOVERY_SOURCES = ("keepa", "sp_api", "demo")
 
 
 @dataclass
@@ -26,6 +30,8 @@ class SourceInfo:
 def get_provider(name: str) -> ProductProvider:
     if name == "keepa":
         return KeepaProvider()
+    if name == "sp_api":
+        return SpApiProvider()
     if name == "demo":
         return DemoProvider()
     raise KeyError(name)
@@ -33,6 +39,7 @@ def get_provider(name: str) -> ProductProvider:
 
 def list_sources() -> list[SourceInfo]:
     keepa_ok = KeepaProvider().is_configured()
+    sp_ok = SpApiProvider().is_configured()
     return [
         SourceInfo(
             name="keepa",
@@ -55,13 +62,15 @@ def list_sources() -> list[SourceInfo]:
         ),
         SourceInfo(
             name="sp_api",
-            label="Amazon Selling Partner API / Creators API",
+            label="Amazon Selling Partner API (SP-API)",
             kind="live",
-            status="planned",
+            status="configured" if sp_ok else "not_configured",
             priority=2,
-            description="Catalogue and fee data permitted for sellers. Does not provide competitor sales volumes.",
-            setup="Planned for a later phase; needs a registered seller account and developer approval.",
-            docs_url="https://developer-docs.amazon.com/sp-api/",
+            description="Free for Amazon.in sellers: live catalogue details, Best Seller Rank, Buy Box price, number of sellers "
+                        "and Amazon's own fee estimates. No price history, best-seller lists or review counts (Keepa has those).",
+            setup="Needs an Amazon.in seller account and a self-authorised SP-API app. Set SP_API_CLIENT_ID, "
+                  "SP_API_CLIENT_SECRET and SP_API_REFRESH_TOKEN on the backend, then redeploy. See SP_API_SETUP.md.",
+            docs_url="https://developer-docs.amazon.com/sp-api/docs/self-authorization",
         ),
         SourceInfo(
             name="google_trends",

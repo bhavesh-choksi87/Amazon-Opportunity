@@ -40,9 +40,15 @@ function RunPanel({ onDone }: { onDone: () => void }) {
   const sources = useApi(() => api<Source[]>("/sources"));
   const cats = useApi(() => api<string[]>("/discovery/categories"));
   const keepaReady = sources.data?.find((s) => s.name === "keepa")?.status === "configured";
+  const spReady = sources.data?.find((s) => s.name === "sp_api")?.status === "configured";
   const [sourceChoice, setSource] = useState<string | null>(null);
-  const source = sourceChoice ?? (keepaReady ? "keepa" : "demo");
-  const [mode, setMode] = useState<Mode>("bestsellers");
+  // Keepa first (it has history and best-seller lists), then Amazon SP-API, then simulated data
+  const source = sourceChoice ?? (keepaReady ? "keepa" : spReady ? "sp_api" : "demo");
+  const isSp = source === "sp_api";
+  const [modeChoice, setMode] = useState<Mode>("bestsellers");
+  // SP-API has no best-seller lists: search by keyword instead
+  const mode: Mode = isSp && modeChoice === "bestsellers" ? "keyword" : modeChoice;
+  const [spCategoryId, setSpCategoryId] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [picked, setPicked] = useState({ rootId: "", childId: "" });
   const [keyword, setKeyword] = useState("");
@@ -61,10 +67,12 @@ function RunPanel({ onDone }: { onDone: () => void }) {
 
   async function run() {
     setBusy(true); setResult(null);
-    const categoryIds = picked.childId ? [picked.childId] : picked.rootId ? [picked.rootId] : [];
+    const categoryIds = isSp
+      ? (spCategoryId.trim() ? [spCategoryId.trim()] : [])
+      : picked.childId ? [picked.childId] : picked.rootId ? [picked.rootId] : [];
     const body = {
       source, mode, max_products: max,
-      categories: categoryIds.length ? [] : selected,
+      categories: categoryIds.length || isSp ? [] : selected,
       category_ids: categoryIds,
       keyword: mode === "bestsellers" ? null : keyword || null,
       finder: mode === "finder" ? Object.fromEntries(Object.entries(finder).map(([k, v]) => [k, num(v)])) : {},
@@ -106,8 +114,9 @@ function RunPanel({ onDone }: { onDone: () => void }) {
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 w-fit">
           {MODES.map((m) => (
-            <button key={m.id} type="button" onClick={() => setMode(m.id)}
-              className={cn("rounded-md px-3 py-1.5 text-sm", mode === m.id ? "bg-card font-medium shadow-sm" : "text-slate-600 hover:text-foreground")}>
+            <button key={m.id} type="button" onClick={() => setMode(m.id)} disabled={isSp && m.id === "bestsellers"}
+              title={isSp && m.id === "bestsellers" ? "Amazon SP-API has no best-seller lists. Use Keepa for these." : undefined}
+              className={cn("rounded-md px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-40", mode === m.id ? "bg-card font-medium shadow-sm" : "text-slate-600 hover:text-foreground")}>
               {m.label}
             </button>
           ))}
@@ -119,6 +128,7 @@ function RunPanel({ onDone }: { onDone: () => void }) {
             <Label>Data source</Label>
             <Select value={source} onChange={(e) => { setSource(e.target.value); setPicked({ rootId: "", childId: "" }); }}>
               <option value="keepa" disabled={!keepaReady}>Keepa API{keepaReady ? "" : " (add key first)"}</option>
+              <option value="sp_api" disabled={!spReady}>Amazon SP-API{spReady ? "" : " (connect first)"}</option>
               <option value="demo">Simulated demo data</option>
             </Select>
           </div>
@@ -128,7 +138,20 @@ function RunPanel({ onDone }: { onDone: () => void }) {
           </div>
         </div>
 
-        {mode === "keyword" ? (
+        {isSp ? (
+          <div className="grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-[1fr_200px]">
+            {mode === "keyword" && (
+              <div>
+                <Label>Search words</Label>
+                <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="e.g. drawer organiser" />
+              </div>
+            )}
+            <div className={mode === "keyword" ? "" : "sm:col-span-2 max-w-xs"}>
+              <Label>Amazon category ID (optional)<Help text="Limits the search to one Amazon.in browse category, e.g. the number after node= in a category page link. Leave blank to search everything." /></Label>
+              <Input value={spCategoryId} onChange={(e) => setSpCategoryId(e.target.value.replace(/[^0-9]/g, ""))} placeholder="e.g. 5925789031" />
+            </div>
+          </div>
+        ) : mode === "keyword" ? (
           <div className="max-w-md">
             <Label>Search words</Label>
             <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="e.g. drawer organiser" />
@@ -164,18 +187,24 @@ function RunPanel({ onDone }: { onDone: () => void }) {
             <div><Label>Min rating</Label><Input type="number" step="0.1" min={0} max={5} value={finder.min_rating} onChange={(e) => setF("min_rating", e.target.value)} /></div>
             <div><Label>Max sellers<Help text={HELP.offers} /></Label><Input type="number" value={finder.max_offers} onChange={(e) => setF("max_offers", e.target.value)} /></div>
             <div><Label>Max weight g</Label><Input type="number" value={finder.max_weight_grams} onChange={(e) => setF("max_weight_grams", e.target.value)} /></div>
-            <div className="col-span-2 md:col-span-1 xl:col-span-1"><Label>Title contains</Label><Input value={keyword} onChange={(e) => setKeyword(e.target.value)} /></div>
+            <div className="col-span-2 md:col-span-1 xl:col-span-1"><Label>{isSp ? "Search words" : "Title contains"}</Label><Input value={keyword} onChange={(e) => setKeyword(e.target.value)} /></div>
           </div>
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={run} disabled={busy || (mode === "keyword" && !keyword.trim())}><Play className="h-4 w-4" />{busy ? "Working…" : "Run search"}</Button>
+          <Button onClick={run} disabled={busy || ((mode === "keyword" || isSp) && !keyword.trim())}><Play className="h-4 w-4" />{busy ? "Working…" : "Run search"}</Button>
           <Button variant="outline" disabled={busy} onClick={refresh} title={HELP.refresh}><RefreshCw className="h-4 w-4" />Refresh tracked products</Button>
           <input ref={fileRef} type="file" accept=".csv,.xlsx" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
           <Button variant="outline" disabled={busy} onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" />Import CSV / Excel</Button>
           {result && <span className={cn("text-sm", result.ok ? "text-emerald-700" : "text-red-700")}>{result.text}</span>}
         </div>
         {source === "keepa" && <p className="text-xs text-muted">Every search and refresh uses Keepa tokens.<Help text={HELP.tokens} /></p>}
+        {isSp && (
+          <p className="text-xs text-muted">
+            Amazon SP-API is free and live, but gives today&apos;s price, rank and sellers only: no history, best-seller lists or review counts.
+            Price and rank trends build up each time you refresh tracked products.{mode === "finder" && " Product finder needs search words; limits are applied to the matches."}
+          </p>
+        )}
       </CardContent>
     </Card>
   );

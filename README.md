@@ -175,6 +175,14 @@ The Keepa adapter (products, best sellers, categories, product finder, keyword s
 tests against documented response shapes, but it has **not yet been run against a live key**. The first live run is the real check; if a field looks wrong,
 tell me which product and I'll adjust the adapter.
 
+### Amazon SP-API (free live Amazon.in data for sellers)
+
+Amazon's own Selling Partner API gives live catalogue details, Best Seller Rank, Buy Box price, number of
+sellers and Amazon's fee estimates, free once you have an Amazon.in seller account. It has no history,
+best-seller lists or review counts, so Keepa stays optional for those. Set `SP_API_CLIENT_ID`,
+`SP_API_CLIENT_SECRET` and `SP_API_REFRESH_TOKEN`; step-by-step guide in [SP_API_SETUP.md](SP_API_SETUP.md).
+The adapter is tested against documented response shapes only; it has not yet run against live credentials.
+
 ### Supabase sign-in (optional)
 
 1. Create a project at https://supabase.com and enable Email auth.
